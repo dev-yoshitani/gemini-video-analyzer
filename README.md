@@ -29,14 +29,18 @@ Open the desktop interface from `Start.bat` / `Start_EN.bat`. Use **Record**, **
 ## Workflow
 
 ```text
-record or select a video
+record or select a video (saved locally first when recording)
+  → confirm cloud processing (before upload)
   → extract audio and scene candidates locally
-  → review the cloud-processing notice
-  → send audio and selected images to Gemini
+  → send audio, selected images, and derived text (title excerpt & frame context) to Gemini
   → keep the recording, PC audio, and structured PDF report
 ```
 
-The complete source video is not uploaded. The application sends the extracted audio and locally selected candidate images only after confirmation. API usage and data handling are subject to the Gemini API terms and the user's Google AI Studio plan.
+The complete source video is not uploaded. Only after confirmation does the application send:
+- **Audio-only mode**: extracted/recorded audio and up to the first 5,000 characters of the transcript (for automatic title generation). No images are sent.
+- **Video analysis mode**: extracted/recorded audio, locally selected candidate images, up to the first 5,000 characters of the transcript (for title generation), and transcript/previous-scene summary text used as context for frame analysis.
+
+API usage and data handling are subject to the Gemini API terms and the user's Google AI Studio plan.
 
 ---
 
@@ -90,22 +94,30 @@ py -3 -m pip install -r requirements-app.txt
 
 Double-click **Start_EN.bat** for the English workflow. It offers these choices:
 
-1. **Record**: select an area, pass the audio test, then pause or finish using buttons.
+1. **Record**: select an area, start immediately without a pre-recording audio test, then pause or finish using buttons.
 2. **Choose video**: select a saved video for analysis.
 3. **Resume selected**: continue an unfinished job or recover finalized recording chunks.
 
-You can also drag a video file onto **Start_EN.bat** to analyze it. Before recording, choose the full desktop, one monitor, or a mouse-selected area. Start playback on the PC before the three-second audio test; recording starts only after sound is detected.
+You can also drag a video file onto **Start_EN.bat** to analyze it. Before recording, choose the full desktop, one monitor, or a mouse-selected area. Recording starts immediately after confirmation; play PC audio while recording, and watch the live audio level indicator.
 
 The English workflow creates an English transcript and English frame analysis. English speech is transcribed directly; other spoken languages are translated into natural English. Detected on-screen text is summarized or translated into English for the PDF.
 
 > [!WARNING]
-> **Screen Recording Mode Privacy Notice**
+> **Screen Recording Mode & Data Upload Privacy Notice**
 > - Only the selected recording area is recorded. Notifications or personal chats within that area can still be captured.
-> - The raw video is kept on your PC. Audio and locally selected scene-candidate images are sent to the Gemini API only after confirmation.
+> - The raw video is kept on your PC. After confirmation, the application sends extracted/recorded audio, locally selected scene-candidate images (video mode only), up to the first 5,000 characters of the transcript (for title generation), and transcript/previous-scene summary text (as context for frame analysis) to the Gemini API.
+> - Legacy console/CLI paths (`python launcher.py` and `python audio_transcriber.py`) also prompt for Gemini upload consent before sending (pass `--yes` to skip the prompt explicitly).
 > - Please ensure you hide sensitive information before starting.
 > - Ensure you have permission to record the meeting.
 
-The Japanese interface is available from `Start.bat`. The legacy audio-only menu remains available through `python launcher.py`.
+The Japanese interface is available from `Start.bat`. The legacy audio-only menu remains available through `python launcher.py` (with Gemini upload confirmation before sending).
+
+#### Offline verification (no real recording or API key required)
+
+To verify the application offline with synthetic test media and mocked Gemini responses (no real recording or network calls):
+```powershell
+py -3 -m unittest discover -s tests -v
+```
 
 On success, a recording session keeps this user-facing output:
 
@@ -178,11 +190,21 @@ PDFレポートの完成後、抽出に使用した一時的な中間画像や�
 
 > [!WARNING]
 > **プライバシーとデータ送信に関する注意**
-> - **元動画はクラウドへ送信されません**: PC内で抽出した音声と、選別された重要場面の静止画候補のみを、ユーザーの確認を経てGemini APIへ送信します。
+> - **元動画はクラウドへ送信されません**: ユーザーの確認を経て、Gemini API へ次のデータを送信します。
+>   - **音声のみモード**: 録音／選択した音声、およびタイトル自動生成用の文字起こしテキスト（先頭 5,000 文字）。画像は送信しません。
+>   - **動画解析モード**: 抽出した音声、選別した重要場面の静止画候補、タイトル自動生成用の文字起こしテキスト（先頭 5,000 文字）、および画像解析の文脈として参照する文字起こし・直前場面の要約テキスト。
+> - **旧コンソール／直接 CLI の送信確認**: `python launcher.py` および `python audio_transcriber.py` の旧経路でも、Gemini API への送信前に確認プロンプトを表示します（明示的に省略する場合のみ `--yes` を指定）。
 > - **録画範囲の確認**: 選択した録画範囲内の画面のみが記録されます。通知ポップアップや個人チャットなど、機密情報の映り込みにご注意ください。
 > - **録画の同意**: 会議や授業を録画・録音する際は、参加者の同意や利用規約を事前にご確認ください。
 
-※従来のコンソールメニューで利用したい場合は、`python launcher.py` を実行してください。
+※従来のコンソールメニューで利用したい場合は、`python launcher.py` を実行してください（送信前に確認プロンプトが表示されます）。
+
+#### オフラインでの動作確認（合成データ・APIキー不要）
+
+実録画や実 Gemini API 通信を行わずに、合成データとモックで動作を検証できます:
+```powershell
+py -3 -m unittest discover -s tests -v
+```
 
 ---
 

@@ -241,15 +241,19 @@ def _show_cloud_consent_dialog(language: str) -> bool | None:
             title = "Gemini upload confirmation"
             message = (
                 "The complete source video will stay on this PC.\n\n"
-                "Only locally selected scene-candidate images and audio will be sent "
-                "to the Gemini API.\n\n"
+                "The Gemini API will receive extracted audio, locally selected "
+                "scene-candidate images, and derived text (up to the first 5,000 "
+                "characters of the transcript for title generation, plus transcript "
+                "and previous-scene summary context for frame analysis).\n\n"
                 "Do you agree and want to start the analysis?"
             )
         else:
             title = "Gemini送信の確認"
             message = (
                 "元動画全体はこのPCに残ります。\n\n"
-                "Gemini APIへ送るのは、PC内で選んだシーン候補画像と音声だけです。\n\n"
+                "Gemini APIへ送信するのは、PC内で取り出した音声、選んだシーン候補画像、"
+                "および派生テキスト（タイトル生成用の文字起こし先頭5,000文字、画像解析の"
+                "文脈用文字起こし・直前場面の要約）です。\n\n"
                 "同意して解析を開始しますか？"
             )
         result = ctypes.windll.user32.MessageBoxW(
@@ -272,19 +276,26 @@ def _ask_cloud_consent(language: str = "ja", *, audio_only: bool = False) -> boo
     print("  High-Accuracy AI Analysis (Gemini)" if english else "  高精度AI解析モード（Gemini）")
     print("=" * 64)
     if audio_only:
-        print("  Only PC audio is sent to Gemini; no images are captured or uploaded. API charges may apply."
-              if english else "  PC音声だけをGeminiへ送信します。画像の取得・送信は行いません。API料金が発生する場合があります。")
+        print(
+            "  PC audio and up to the first 5,000 characters of the transcript (for title generation) are sent to Gemini; "
+            "no images are captured or uploaded. API charges may apply."
+            if english
+            else "  PC音声と、タイトル生成用の文字起こしテキスト（先頭5,000文字）をGeminiへ送信します。"
+                 "画像の取得・送信は行いません。API料金が発生する場合があります。"
+        )
     elif english:
         print("  The complete source video is not uploaded.")
-        print("  Only these items are sent to the Gemini API:")
+        print("  The following items are sent to the Gemini API:")
         print("  - Audio extracted locally from the video or recorded on this PC")
         print("  - Locally selected scene-candidate images")
+        print("  - Derived text: up to the first 5,000 characters of the transcript (for title generation) and transcript/previous-scene summary context (for frame analysis)")
         print("  Temporary audio uploaded to Gemini is deleted after transcription.")
     else:
         print("  元動画全体は送信しません。")
-        print("  次のデータだけをGemini APIへ送信します:")
+        print("  次のデータをGemini APIへ送信します:")
         print("  ・動画からPC内で取り出した音声")
         print("  ・PC内で絞り込んだシーン候補画像")
+        print("  ・派生テキスト（タイトル生成用の文字起こし先頭5,000文字、および画像解析の文脈に使う文字起こし・直前場面の要約）")
         print("  Gemini上の一時音声ファイルは文字起こし後に削除します。")
 
     # Start_EN.bat へのドラッグ&ドロップ時は、cmdの標準入力にフォーカスが

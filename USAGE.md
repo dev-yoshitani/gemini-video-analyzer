@@ -10,7 +10,7 @@
    - **「動画を選ぶ」**: 保存済みの動画ファイルを選択してAI解析を行います。
    - **「音声を選ぶ」**: 保存済みのWAV・MP3・M4Aなどを文字起こしします。音声を `Start.bat` にドラッグ＆ドロップしても起動できます。元音声は変更・削除しません。
 3. **一時停止と再開**: 録画・録音中は「一時停止／再開」ボタンで一時停止できます（一時停止中の内容は記録されません）。
-4. **終了と解析**: 録音の場合は「録音を終了して文字起こし」、録画の場合は「録画を終了して解析」を押します。記録を保存してからクラウド送信の確認を表示します。「はい」で文字起こしを開始し、「いいえ」では記録をPC内に残します。録音の場合、送信するのは音声だけです。
+4. **終了と解析**: 録音の場合は「録音を終了して文字起こし」、録画の場合は「録画を終了して解析」を押します。記録を保存してからクラウド送信の確認を表示します。「はい」で文字起こしを開始し、「いいえ」では記録をPC内に残します。録音のみの場合、送信するのは音声とタイトル生成用の文字起こしテキスト（先頭5,000文字）のみで、画像は送信しません。
 5. **結果の確認**: 「結果を見る」ボタンから、生成されたPDFレポートや保存先フォルダを直接開きます。
 
 > [!NOTE]
@@ -32,7 +32,7 @@
 
 ### 解析と上限設定
 
-- **文字起こしの仕組み**: 音声全体をまとめて送信し、1分ごとのAPIリクエストには分割しません。音声のみの処理は通常の文章を受け取り、動画解析では概算の発言時刻を画像解析の文脈情報として活用します。
+- **文字起こしの仕組みと送信テキスト**: 音声全体をまとめて送信し、1分ごとのAPIリクエストには分割しません。音声のみ・動画解析とも、タイトル自動生成時に文字起こしの先頭5,000文字をGeminiへ送信します。音声のみの処理は通常の文章を受け取り、動画解析では概算の発言時刻を含む文字起こしや直前場面の要約を画像解析リクエストの文脈情報としてGeminiへ送信します。
 - **録音時の品質と容量**: 新しい録音は、デバイスの取り込み設定を保ったまま最大16kHz・モノラル・16bitで保存します。48kHz・ステレオのPCM音声と比べて容量は約6分の1です。既存の録音は変更しません。
 - **長文の出力上限**: 文字起こしには長文向けの出力枠を設定していますが、API自体の上限は残ります。音声のみの処理で上限に達した場合、取得できた文章は「未完了の文字起こし」で始まるテキストファイルへ保存します。全文ではないため、完成したPDFとしては扱いません。再開時は続きだけでなく音声全体を再処理する場合があります。
 - **画像候補の選別**: シーンの視覚的変化と時間間隔のバランスを考慮して候補画像を抽出します。さらに、結論・設定・数値など重要な発言キーワード（日英のヒューリスティック判定）に対応するフレームへ優先的に枚数を配分します。
@@ -50,7 +50,7 @@
 - **作業ファイルの整理**: 正常終了時は録画・PC音声・PDFのみを残し、中間解析データを自動削除します。クラッシュ復旧時は安全のため元の分割ファイルを残します。
 - **元ファイルの変更**: 保存済みの動画や音声を外部で編集した場合は、古い途中データを再利用せず新規の解析を開始してください。
 
-※旧形式のコンソール画面を利用する場合: `python launcher.py`（日本語） / `python launcher.py --language en`（英語）。
+※旧形式のコンソール画面を利用する場合: `python launcher.py`（日本語） / `python launcher.py --language en`（英語）。旧コンソールおよび `python audio_transcriber.py` 直接実行でもGemini APIへの送信前に確認プロンプトを表示します（確認を明示的に省略する場合のみ `--yes` を指定）。
 
 ## English
 
@@ -59,7 +59,7 @@ Open `Start_EN.bat` after installing `requirements-app.txt`. A standard Windows 
 - **Record** selects the capture area and records screen + PC audio.
 - **Record audio & transcribe** records PC playback audio only, not the screen or microphone. Recording starts after confirmation, without a pre-recording audio test. Play PC audio while recording. No image analysis runs.
 - **Pause / Resume** pauses recording; paused content is not recorded.
-- **Finish audio & transcribe** saves audio, then requests Gemini upload consent. Only audio is uploaded. Declining keeps audio locally and allows resuming later. Success keeps audio and a transcript PDF; intermediate files are removed. Transcription or PDF failures can resume without re-recording.
+- **Finish audio & transcribe** saves audio, then requests Gemini upload consent. Only audio and up to the first 5,000 characters of the transcript (for title generation) are sent; no images are uploaded. Declining keeps audio locally and allows resuming later. Success keeps audio and a transcript PDF; intermediate files are removed. Transcription or PDF failures can resume without re-recording.
 - **Choose video** analyzes an existing file. **View results** opens the PDF or audio folder.
 - **Choose audio** transcribes an existing WAV, MP3, M4A or another supported audio file. Dropping it onto `Start_EN.bat` also works. The original is never modified or deleted; a source-specific results folder is created next to it.
 - **Background analysis** lets you start the next recording after the previous recording has finished saving. Each upload requires consent. Only one recording runs at a time; progress, results and individual cancellation are available in the job list.
@@ -68,7 +68,7 @@ Open `Start_EN.bat` after installing `requirements-app.txt`. A standard Windows 
 - **Settings** controls the language, recording folder, image limit (default 30) and source-audio limit (default 120 minutes). Over-limit audio stops before upload; increase the limit and resume if desired.
 - Existing environment/`.env` API keys are used. Keys entered in the GUI are held only for that app session, not stored in settings or command-line arguments.
 
-Audio is sent as one whole recording, not split into one-minute API calls. Audio-only jobs request plain text instead of timestamp JSON; video analysis uses approximate speech times and the previous scene summary as local context for images. A larger output budget is set for transcription, but provider limits still apply. Output-limited plain text is saved in an `Incomplete_Transcript_*.txt` file and is not published as a completed PDF. Retrying may require the whole audio again, not just the remaining speech.
+Audio is sent as one whole recording, not split into one-minute API calls. In both audio-only and video modes, up to the first 5,000 characters of the transcript are sent to Gemini for title generation. Audio-only jobs request plain text instead of timestamp JSON; video analysis includes approximate speech times, transcript excerpts, and the previous scene summary as context in Gemini frame-analysis requests. A larger output budget is set for transcription, but provider limits still apply. Output-limited plain text is saved in an `Incomplete_Transcript_*.txt` file and is not published as a completed PDF. Retrying may require the whole audio again, not just the remaining speech.
 
 Candidate selection balances scene changes across the timeline and reserves some image capacity for novel conclusions, settings and numbers in speech. These speech cues use Japanese/English keyword heuristics, not full semantic topic detection. Small visual changes may still be missed.
 
@@ -78,4 +78,4 @@ The limits govern unique candidate images and source-audio duration, not token u
 
 Recording chunks are finalized about every 60 seconds. After a crash, **Recover** uses finalized chunks only; the last unfinished interval may be lost. This is not a guarantee against power failure. Final recording assembly requires time and disk space for both chunks and merged media. Normal success keeps recording, PC audio and PDF only. Crash recovery retains original chunks for safety. If source media changed, start a new analysis.
 
-Console fallback: `python launcher.py --language en`.
+Console fallback: `python launcher.py --language en` (or `python launcher.py` / `python audio_transcriber.py`, which also ask for Gemini upload consent before sending unless `--yes` is explicitly passed).

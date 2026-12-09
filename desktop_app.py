@@ -549,18 +549,18 @@ class DesktopApp:
                     self.stop_button.configure(state="disabled")
                 if event.get("audio_only") or job.mode in ("record_audio_transcribe", "transcribe_audio"):
                     consent_prompt = self.tr(
-                        f"音声をGeminiへ送信します。画像は送信しません。\n"
+                        f"音声と、タイトル生成用の文字起こしテキスト（先頭5,000文字）をGeminiへ送信します。画像は送信しません。\n"
                         f"上限: 音声{job.settings['max_audio_minutes']}分\n"
                         "API利用料金が発生する場合があります。送信しますか？",
-                        f"Send audio to Gemini? Images are not uploaded.\n"
+                        f"Send audio and up to the first 5,000 characters of the transcript (for title generation) to Gemini? Images are not uploaded.\n"
                         f"Limit: {job.settings['max_audio_minutes']} minutes.\nAPI charges may apply.",
                     )
                 else:
                     consent_prompt = self.tr(
-                        f"音声と候補画像をGeminiへ送信します。元動画全体は送信しません。\n"
+                        f"音声・候補画像と、タイトル生成用の文字起こし（先頭5,000文字）および画像解析の文脈用テキスト（文字起こし・直前場面の要約）をGeminiへ送信します。元動画全体は送信しません。\n"
                         f"上限: 画像{job.settings['max_candidates']}枚・音声{job.settings['max_audio_minutes']}分\n"
                         "API利用料金が発生する場合があります。送信しますか？",
-                        f"Send audio and selected images to Gemini? The full video is not uploaded.\n"
+                        f"Send audio, selected images, and derived text (first 5,000 characters of the transcript for title generation, plus transcript/previous-scene context for frame analysis) to Gemini? The full video is not uploaded.\n"
                         f"Limits: {job.settings['max_candidates']} images / {job.settings['max_audio_minutes']} minutes.\nAPI charges may apply.",
                     )
                 job.status = self.tr("送信確認待ち", "Awaiting upload consent")

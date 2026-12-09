@@ -1158,6 +1158,29 @@ def create_pdf(full_text, timestamped_text, output_filepath, audio_filename="", 
 # メイン処理
 # ============================================================
 
+def _confirm_gemini_upload(*, mode: str, target_label: str) -> bool:
+    """Gemini APIへデータを送信する前に明示的な確認を求める。"""
+    print("\n" + "=" * 56)
+    print("  Gemini API 送信の確認")
+    print("=" * 56)
+    print(f"  対象: {target_label}")
+    if mode == "video":
+        print("  元動画ファイル全体は送信しません。次のデータをGemini APIへ送信します:")
+        print("  ・ローカルで抽出／録音した音声")
+        print("  ・選別した静止画フレーム（キースライド抽出有効時）")
+        print("  ・タイトル生成用の文字起こしテキスト（先頭5,000文字）および画像解析の文脈用テキスト（文字起こし・直前場面の要約）")
+    else:
+        print("  画像は送信しません。次のデータをGemini APIへ送信します:")
+        print("  ・音声ファイル")
+        print("  ・タイトル生成用の文字起こしテキスト（先頭5,000文字）")
+    print("  API利用料金が発生する場合があります。キャンセルしてもローカルファイルは保持されます。")
+    try:
+        answer = input("\n上記に同意してGemini APIへ送信しますか？ [y/N]: ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        return False
+    return answer == "y"
+
+
 def main():
     global GEMINI_MODEL
 
@@ -1196,6 +1219,8 @@ def main():
     # リアルタイム画面録画オプション
     parser.add_argument("--record-screen", action="store_true",
                         help="PC音声と一緒にデスクトップ画面をリアルタイム録画し、終了後に全自動でスライド抽出と文字起こしを行う")
+    parser.add_argument("--yes", action="store_true",
+                        help="Gemini APIへの送信確認プロンプトを省略する")
 
     args = parser.parse_args()
 
@@ -1244,6 +1269,11 @@ def main():
         if not os.path.exists(video_path):
             print(f"ファイルが見つかりません: {video_path}")
             sys.exit(1)
+
+        if not args.dry_run and not args.yes:
+            if not _confirm_gemini_upload(mode="video", target_label=os.path.basename(video_path)):
+                print("Gemini APIへの送信をキャンセルしました。ファイルはPCに保存されたままです。")
+                sys.exit(0)
 
         from key_slide_extractor import KeySlideExtractor
         extractor = KeySlideExtractor(
@@ -1353,6 +1383,10 @@ def main():
         
         # 画面録画していた場合はキースライド抽出へ投げて終了
         if args.record_screen and os.path.exists(video_filepath):
+            if not args.dry_run and not args.yes:
+                if not _confirm_gemini_upload(mode="video", target_label=os.path.basename(video_filepath)):
+                    print("Gemini APIへの送信をキャンセルしました。録画・録音ファイルはPCに保存されています。")
+                    sys.exit(0)
             from key_slide_extractor import KeySlideExtractor
             extractor = KeySlideExtractor(
                 api_key=api_key,
@@ -1370,6 +1404,11 @@ def main():
             return
 
     # Gemini 文字起こし (録音のみ、または既存ファイルの場合)
+    if not args.yes:
+        if not _confirm_gemini_upload(mode="audio", target_label=audio_filename):
+            print("Gemini APIへの送信をキャンセルしました。音声ファイルはPCに保存されたままです。")
+            sys.exit(0)
+
     full_text, timestamped_text = transcribe_with_gemini(
         audio_filepath, api_key, language=args.language
     )

@@ -4,6 +4,8 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
 [![Gemini](https://img.shields.io/badge/AI-Gemini%203.5-blueviolet.svg)](https://aistudio.google.com/)
 
+**[紹介ページ / Project page](https://dev-yoshitani.github.io/gemini-video-analyzer/)**：見本の講義から、どの場面が選ばれてPDFになるかを見られます。See which scenes it picks from a sample lecture, and the PDF it makes.
+
 A Windows desktop application that records or analyzes video, selects meaningful scene changes locally, and uses the Gemini API for transcription and analysis. The recommended workflow keeps the recording and a structured PDF report.
 
 Windowsで動作する録画・動画解析・文字起こしツールです。PC内で重要な場面の候補を自動選別し、Gemini APIを活用して要約・文字起こし・画像解説をまとめたPDFレポートを生成します。

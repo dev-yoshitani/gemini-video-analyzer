@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gemini Video Analyzer | 録画を、あとで読めるPDFに</title>
+<meta name="description" content="オンライン会議や授業の録画から、大事な場面の説明と全文の文字起こしを1つのPDFにまとめるWindowsアプリ。動画ファイルは外へ送りません。">
+<meta property="og:title" content="Gemini Video Analyzer">
+<meta property="og:description" content="録画を、あとで読めるPDFに。Turn a recording into a PDF you can read later.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://dev-yoshitani.github.io/gemini-video-analyzer/">
+<meta property="og:image" content="https://dev-yoshitani.github.io/gemini-video-analyzer/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#e9edf0">
+<link rel="canonical" href="https://dev-yoshitani.github.io/gemini-video-analyzer/">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/mplus1-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>
+/* The language is chosen before the first paint. Without scripts the page is in Japanese. */
+{ let kept; try { kept = localStorage.getItem("language"); } catch {}
+  const asked = new URLSearchParams(location.search).get("lang") || kept;
+  document.documentElement.lang = asked === "en" || asked === "ja" ? asked : (navigator.language || "ja").startsWith("ja") ? "ja" : "en";
+  document.documentElement.classList.add("js"); }
+</script>
+</head>
+<body>
+<a class="skip" href="#main"><span class="ja">本文へ</span><span class="en">Skip to content</span></a>
+
+<header class="top">
+  <a class="name" href="#main">Gemini Video Analyzer</a>
+  <nav>
+    <span class="languages" role="group" aria-label="Language / 言語"><button type="button" data-lang="ja" lang="ja">日本語</button><button type="button" data-lang="en" lang="en">English</button></span>
+    <a href="https://github.com/dev-yoshitani/gemini-video-analyzer">GitHub</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero">
+  <div class="pitch">
+    <h1><span class="ja">録画を、<br>あとで読める<br>PDFに。</span><span class="en">Turn a recording into a PDF you can read later.</span></h1>
+    <p class="ja">オンライン会議や授業の録画から、大事な場面の説明と全文の文字起こしを1つのPDFにまとめるWindowsアプリです。場面はPCの中で選び、動画ファイルは外へ送りません。</p>
+    <p class="en">A Windows app that turns recorded meetings and lectures into one PDF, with notes on the scenes that matter and the full transcript. Scenes are chosen on your own PC, and the video file never leaves it.</p>
+    <p class="get">
+      <a class="button ja" href="https://github.com/dev-yoshitani/gemini-video-analyzer/releases/latest/download/Gemini-Video-Analyzer-Windows-Japanese.zip">日本語版をダウンロード</a>
+      <a class="button en" href="https://github.com/dev-yoshitani/gemini-video-analyzer/releases/latest/download/Gemini-Video-Analyzer-Windows-English.zip">Download the English version</a>
+    </p>
+    <p class="needs ja">Windows 10・11。Python 3.10以降とGeminiのAPIキーが必要です。</p>
+    <p class="needs en">For Windows 10 and 11. Needs Python 3.10 or later and a Gemini API key.</p>
+  </div>
+
+  <figure class="viewer">
+    <div class="screen">
+      <img src="sample/ja-000.webp" width="1120" height="630" alt="">
+      <p class="toast"></p>
+      <p class="caption"></p>
+    </div>
+    <input id="seek" type="range" min="0" max="89" value="0" step="1">
+    <figcaption>
+      <span class="time">0:00</span>
+      <span class="why"></span>
+      <span class="score"></span>
+    </figcaption>
+  </figure>
+</section>
+
+<section class="contact" aria-labelledby="contact-title">
+  <div class="contact-head">
+    <h2 id="contact-title"><span class="ja">3分の講義を720回見比べて、10枚だけ選ぶ</span><span class="en">A three-minute lecture, compared 720 times. Ten frames chosen.</span></h2>
+    <button type="button" id="again" class="quiet"><span class="ja">もう一度調べる</span><span class="en">Run it again</span></button>
+  </div>
+  <ol id="sheet" class="sheet" aria-hidden="true"></ol>
+  <p id="picked" class="unseen"></p>
+  <noscript><img class="plain-sheet" src="sample/sheet-ja.webp" width="1760" height="891" alt="見本の講義を2秒ごとに並べたコマ"></noscript>
+  <div class="contact-notes">
+    <p class="ja">1秒に4回、いまの画面を前の場面と比べます。変化が0.16を超え、画面が落ち着いたところが候補です。コマの下の線が変化の大きさで、点線が0.16です。</p>
+    <p class="en">Four times a second, the app compares the screen with the previous scene. When the change passes 0.16 and the screen settles, that frame becomes a candidate. The line under the frames is the size of the change, and the dashes mark 0.16.</p>
+    <p class="ja">画面が変わらなくても、「重要」「結論」のような言葉や数字が話された場面は、文字起こしのあとで候補に足します。小さな変化は見落とすことがあります。</p>
+    <p class="en">After transcription it also adds moments where someone says a number, or a word like “important” or “conclusion”, even if the screen stayed the same. Very small changes can be missed.</p>
+    <p class="source ja">このページ用に作った動画を、アプリと同じプログラムに通した結果です。</p>
+    <p class="source en">This is the result of running the app’s own code on a video made for this page.</p>
+  </div>
+</section>
+
+<section class="sending" aria-labelledby="sending-title">
+  <h2 id="sending-title"><span class="ja">送る前に、かならず聞く</span><span class="en">It asks before it sends anything</span></h2>
+  <div class="border" id="border" data-state="waiting">
+    <div class="side pc">
+      <h3><span class="ja">このPC</span><span class="en">This PC</span></h3>
+      <ul>
+        <li class="film"><span class="ja">録画した動画</span><span class="en">The recorded video</span><em><span class="ja">送りません</span><span class="en">never sent</span></em></li>
+        <li class="wave"><span class="ja">PCの音声</span><span class="en">The PC audio</span></li>
+        <li class="prints"><span class="ja">選んだ静止画</span><span class="en">The chosen frames</span></li>
+      </ul>
+    </div>
+    <div class="dialog" role="group" aria-labelledby="dialog-title">
+      <p id="dialog-title" class="bar"><span class="ja">クラウド送信の確認</span><span class="en">Cloud upload consent</span></p>
+      <div class="ja"><p>#1 衛星通信の講義.mp4</p><p>音声・候補画像と、タイトル生成用の文字起こし（先頭5,000文字）および画像解析の文脈用テキスト（文字起こし・直前場面の要約）をGeminiへ送信します。元動画全体は送信しません。<br>上限: 画像30枚・音声120分<br>API利用料金が発生する場合があります。送信しますか？</p></div>
+      <div class="en"><p>#1 Satellite lecture.mp4</p><p>Send audio, selected images, and derived text (first 5,000 characters of the transcript for title generation, plus transcript/previous-scene context for frame analysis) to Gemini? The full video is not uploaded.<br>Limits: 30 images / 120 minutes.<br>API charges may apply.</p></div>
+      <p class="answers"><button type="button" data-answer="yes"><span class="ja">はい</span><span class="en">Yes</span></button><button type="button" data-answer="no"><span class="ja">いいえ</span><span class="en">No</span></button></p>
+    </div>
+    <div class="side cloud" aria-live="polite">
+      <h3>Gemini</h3>
+      <p class="nothing"><span class="ja">まだ何も送っていません</span><span class="en">Nothing has been sent</span></p>
+      <p class="declined"><span class="ja">何も送らずに終わりました。録画はPCに残っています。</span><span class="en">Nothing was sent. The recording stays on your PC.</span></p>
+      <ul>
+        <li class="wave"><span class="ja">音声</span><span class="en">Audio</span></li>
+        <li class="prints"><span class="ja">選んだ静止画 10枚</span><span class="en">10 chosen frames</span></li>
+        <li class="words"><span class="ja">文字起こしの先頭5,000文字（題名を付けるため）</span><span class="en">The first 5,000 characters of the transcript, to write a title</span></li>
+        <li class="words"><span class="ja">文字起こしと前の場面の要約（静止画を読む手がかり）</span><span class="en">Transcript and a summary of the previous scene, as context for the frames</span></li>
+      </ul>
+    </div>
+  </div>
+  <p class="under ja">録画を保存したあとに、この確認が出ます。録音だけのときは、静止画を送りません。</p>
+  <p class="under en">This appears after the recording has been saved. When you record audio only, no images are sent.</p>
+</section>
+
+<section class="report" aria-labelledby="report-title">
+  <div class="report-text">
+    <h2 id="report-title"><span class="ja">場面の説明と全文が、1つのPDFに残る</span><span class="en">Scene notes and the full transcript, in one PDF</span></h2>
+    <p class="ja">時刻と重要度つきの場面の説明、画面に出ていた文字、全文の文字起こしが順に並びます。終わると作業用の画像は消え、動画と音声とPDFだけが残ります。</p>
+    <p class="en">Each scene gets its time, a score, an explanation and the text that was on screen, followed by the whole transcript. When it is done, the working images are deleted and only the video, the audio and the PDF remain.</p>
+    <p><a class="link ja" href="sample/report-ja.pdf">見本のPDFを開く（3ページ）</a><a class="link en" href="sample/report-en.pdf">Open the sample PDF (3 pages)</a></p>
+    <p class="source ja">紙面はアプリが作ったものです。文章は見本用に書いたもので、Geminiの出力ではありません。</p>
+    <p class="source en">The app laid out these pages. The wording was written for this sample and is not output from Gemini.</p>
+  </div>
+  <a class="pages ja" href="sample/report-ja.pdf" aria-label="見本のPDFを開く"><img src="sample/page-ja-1.webp" width="800" height="1131" alt="見本PDFの1ページ目。題名と、場面ごとの説明が並んでいる" loading="lazy"><img src="sample/page-ja-2.webp" width="800" height="1131" alt="" loading="lazy"><img src="sample/page-ja-3.webp" width="800" height="1131" alt="見本PDFの3ページ目。文字起こしの全文" loading="lazy"></a>
+  <a class="pages en" href="sample/report-en.pdf" aria-label="Open the sample PDF"><img src="sample/page-en-1.webp" width="800" height="1131" alt="Page 1 of the sample PDF, with the title and notes for each scene" loading="lazy"><img src="sample/page-en-2.webp" width="800" height="1131" alt="" loading="lazy"><img src="sample/page-en-3.webp" width="800" height="1131" alt="Page 3 of the sample PDF, with the full transcript" loading="lazy"></a>
+</section>
+
+<section class="start" aria-labelledby="start-title">
+  <h2 id="start-title"><span class="ja">使いはじめる</span><span class="en">Getting started</span></h2>
+  <ol class="steps">
+    <li>
+      <p class="ja"><a href="https://github.com/dev-yoshitani/gemini-video-analyzer/releases/latest">配布ページ</a>のZIPを解凍し、そのフォルダでPowerShellを開いて、必要な部品を入れます。最初の1回だけです。</p>
+      <p class="en">Unzip the <a href="https://github.com/dev-yoshitani/gemini-video-analyzer/releases/latest">release</a>, open PowerShell in that folder and install what it needs. You do this once.</p>
+      <p class="command"><code>py -3 -m pip install -r requirements-app.txt</code><button type="button" class="quiet" data-copy="py -3 -m pip install -r requirements-app.txt"><span class="ja">コピー</span><span class="en">Copy</span></button></p>
+    </li>
+    <li>
+      <p class="ja"><a href="https://aistudio.google.com/apikey">Google AI Studio</a>でAPIキーを作ります。画面で入力したキーはアプリを閉じるまで使い、ファイルには書き込みません。</p>
+      <p class="en">Create an API key in <a href="https://aistudio.google.com/apikey">Google AI Studio</a>. A key typed into the window is kept only until you close the app and is not written to a file.</p>
+    </li>
+    <li>
+      <p class="ja"><strong>Start.bat</strong> をダブルクリックして、ボタンを選びます。手元の動画や音声を Start.bat に落としても始まります。</p>
+      <p class="en">Double-click <strong>Start_EN.bat</strong> and pick a button. You can also drop a video or audio file onto it.</p>
+    </li>
+  </ol>
+  <figure class="window">
+    <p class="bar" aria-hidden="true">Video Analyzer</p>
+    <img class="ja" src="img/window-ja.webp" width="850" height="764" loading="lazy" alt="操作画面。「録画する」「録音して文字起こし」「動画を選ぶ」「音声を選ぶ」「結果を見る」「設定」のボタン、進み具合、未完了の処理の一覧、処理ログがある">
+    <img class="en" src="img/window-en.webp" width="850" height="764" loading="lazy" alt="The app window, with buttons for Record, Record audio and transcribe, Choose video, Choose audio, View results and Settings, plus progress, unfinished jobs and a log">
+  </figure>
+</section>
+
+<section class="facts" aria-labelledby="facts-title">
+  <h2 id="facts-title"><span class="ja">途中で止まっても、続きから</span><span class="en">If it stops, pick up where it left off</span></h2>
+  <dl>
+    <div><dt><span class="ja">Geminiが混んでいる</span><span class="en">Gemini is busy</span></dt><dd><span class="ja">回数制限（429）や混雑（503）のときは、待ってから自動でやり直します。</span><span class="en">On a rate limit (429) or overload (503) it waits, then tries again by itself.</span></dd></div>
+    <div><dt><span class="ja">解析の途中で閉じた</span><span class="en">You closed it midway</span></dt><dd><span class="ja">終わった文字起こしと画像の解析は残っています。「未完了の処理」から再開できます。</span><span class="en">Finished transcripts and frame notes are kept. Resume from the list of unfinished jobs.</span></dd></div>
+    <div><dt><span class="ja">録画中に落ちた</span><span class="en">It crashed while recording</span></dt><dd><span class="ja">約60秒ごとに保存しているので、そこまでを復旧できます。最後の約60秒は戻らないことがあります。</span><span class="en">The recording is saved about every 60 seconds, so you can recover up to there. The last minute or so may be lost.</span></dd></div>
+    <div><dt><span class="ja">次の録音がすぐ始まる</span><span class="en">The next recording starts soon</span></dt><dd><span class="ja">前の文字起こしを待たずに録音できます。同時に録音できるのは1件です。</span><span class="en">You can record while the previous one is being transcribed. Only one recording runs at a time.</span></dd></div>
+    <div><dt><span class="ja">長い録画</span><span class="en">Long recordings</span></dt><dd><span class="ja">はじめの上限は画像30枚、音声120分です。設定で変えられます。料金の上限ではありません。</span><span class="en">The starting limits are 30 images and 120 minutes of audio. You can change them in Settings. They do not cap the cost.</span></dd></div>
+    <div><dt><span class="ja">できたPDF</span><span class="en">The finished PDF</span></dt><dd><span class="ja">文字起こしと説明には誤りが入ることがあります。数字や名前は録画と見比べてください。</span><span class="en">Transcripts and notes can contain mistakes. Check numbers and names against the recording.</span></dd></div>
+  </dl>
+  <p class="under ja">会議や授業を録画するときは、参加者の同意と利用規約を先に確かめてください。</p>
+  <p class="under en">Before you record a meeting or a class, check that the people in it agree and that the rules allow it.</p>
+</section>
+</main>
+
+<footer>
+  <p><a href="https://github.com/dev-yoshitani/gemini-video-analyzer"><span class="ja">ソースコード</span><span class="en">Source code</span></a><a href="https://github.com/dev-yoshitani/gemini-video-analyzer/blob/main/USAGE.md"><span class="ja">操作ガイド</span><span class="en">Usage guide</span></a><a href="https://github.com/dev-yoshitani/gemini-video-analyzer/issues"><span class="ja">不具合の報告</span><span class="en">Report a problem</span></a><a href="https://github.com/dev-yoshitani"><span class="ja">作者のほかの作品</span><span class="en">More by the author</span></a></p>
+  <p><span class="ja">MITライセンス。GeminiはGoogleのサービスです。このアプリはGoogleの公式のものではありません。</span><span class="en">MIT License. Gemini is a Google service. This app is not an official Google product.</span></p>
+</footer>
+<script src="app.js" defer></script>
+</body>
+</html>
